@@ -125,6 +125,38 @@ def calculate_underwriting(inp: UnderwritingInput) -> dict:
     best = next((l for l in lenders if l["eligible"]), None)
 
     deal_id = f"EB-{uuid.uuid4().hex[:6].upper()}"
+    # --- MAKE REAL PDF ---
+    import io
+
+    import cloudinary
+    from fpdf import FPDF
+
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Arial", "B", 20)
+    pdf.cell(0, 10, "Engine Booster - Underwriting Report", ln=True)
+    pdf.set_font("Arial", "", 12)
+    pdf.cell(0, 10, f"Deal ID: {deal_id}", ln=True)
+    pdf.cell(0, 10, f"Property: {inp.property_address}", ln=True)
+    pdf.cell(0, 10, f"System Size: {system_kw} kW", ln=True)
+    pdf.cell(0, 10, f"Year 1 Savings: ${year1_savings}", ln=True)
+    pdf.cell(0, 10, f"Payback: {simple_payback} years", ln=True)
+    pdf.cell(0, 10, f"Project Cost: ${project_cost}", ln=True)
+    pdf.cell(0, 10, f"Flag: {flag}", ln=True)
+    pdf.cell(0, 10, f"Summary: {summary}", ln=True)
+
+    pdf_bytes = pdf.output(dest="S")
+    if isinstance(pdf_bytes, str):
+        pdf_bytes = pdf_bytes.encode("latin-1")
+
+    upload = cloudinary.uploader.upload(
+        io.BytesIO(pdf_bytes),
+        resource_type="raw",
+        public_id=f"reports/{deal_id}",
+        format="pdf"
+    )
+    real_pdf_url = upload["secure_url"]
+    # --- END PDF ---
     return {
         "deal_id": deal_id,
         "property_address": inp.property_address,
@@ -161,5 +193,6 @@ def calculate_underwriting(inp: UnderwritingInput) -> dict:
         "ai_recommended_product": best["products"][0] if best else "C-PACE or PPA",
         "ai_lender_matches": lenders,
         "ai_flag_reason": flag_reason,
-        "ai_underwriting_report_url": f"https://enginebooster.app/report/{deal_id}",
+        "ai_underwriting_report_url": real_pdf_url,
     }
+
